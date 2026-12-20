@@ -6,4 +6,4 @@ const FeedbackController_1 = require("./controllers/FeedbackController");
 const router = (0, express_1.Router)();
 exports.router = router;
 const feedbackController = new FeedbackController_1.FeedbackController();
-router.post('/feedbacks', feedbackController.handle);
+router.post('/feedbacks', feedbackController.create);
