@@ -1,122 +1,135 @@
 # Back NLW Return
 
-API backend do projeto Feedget, criada durante o evento NLW Return da Rocketseat. Ela recebe feedbacks enviados pelo frontend, persiste os dados no SQLite e envia uma notificacao por e-mail.
+API backend do Feedget, projeto desenvolvido durante o NLW Return da Rocketseat. A API recebe feedbacks enviados pelo frontend, salva cada registro em um banco SQLite e envia uma notificação por e-mail.
 
-## Funcionalidades
+## O que a API faz
 
-- Recebe feedbacks do tipo, comentario e captura de tela opcional.
-- Valida o tipo e o comentario.
-- Aceita screenshots somente no formato `data:image/png;base64,...`.
-- Persiste os feedbacks em um banco SQLite com Prisma.
-- Envia o feedback por e-mail utilizando Nodemailer.
-- Expoe o endpoint `POST /feedbacks`.
+- Recebe feedbacks com tipo, comentário e captura de tela opcional.
+- Valida a presença do tipo e do comentário e aceita screenshots com o prefixo `data:image/png;base64`.
+- Persiste os feedbacks no SQLite usando Prisma.
+- Envia uma notificação por e-mail usando Nodemailer e um servidor SMTP configurado.
+- Disponibiliza a rota `POST /feedbacks`.
 
-## Tecnologias
+## Stack
 
-- Node.js
-- TypeScript
-- Express
-- Prisma ORM
-- SQLite
-- Nodemailer
-- Jest
-- Docker e Docker Compose
+- **Node.js 16** e **TypeScript**
+- **Express** para a API HTTP e **CORS** para habilitar requisicoes cross-origin
+- **Prisma ORM** com **SQLite**
+- **Nodemailer** para envio de e-mail via SMTP
+- **Jest** para testes
+- **Docker** e **Docker Compose** para execucao em container
 
-## Estrutura
+## Estrutura do projeto
 
-- `src/controllers`: recebe as requisicoes HTTP e monta a resposta.
-- `src/useCases`: contem as regras de validacao e o fluxo de envio do feedback.
-- `src/repositories`: define o contrato e a implementacao de persistencia.
-- `src/adapters`: define e implementa o envio de e-mail.
-- `src/prisma.ts`: instancia compartilhada do Prisma Client.
-- `prisma/schema.prisma`: modelo e configuracao do banco.
-- `prisma/dev.db`: banco SQLite utilizado pela aplicacao.
-- `prisma/migrations`: historico das alteracoes do banco.
+```text
+.
+├── prisma/
+│   ├── migrations/                 # Migrações versionadas do banco
+│   └── schema.prisma               # Modelo Feedback e datasource SQLite
+├── src/
+│   ├── adapters/
+│   │   ├── MailAdapter.ts          # Contrato para envio de e-mail
+│   │   └── NodeMailer/
+│   │       └── NodemailerMailAdapter.ts
+│   ├── controllers/
+│   │   └── FeedbackController.ts   # Camada HTTP para POST /feedbacks
+│   ├── repositories/
+│   │   ├── FeedbacksRepositories.ts
+│   │   └── prisma/
+│   │       └── PrismaFeedbackRepository.ts
+│   ├── useCases/
+│   │   ├── SubmitFeedbackUseCase.ts
+│   │   └── SubmitFeedbackUseCase.spec.ts
+│   ├── prisma.ts                   # Instância do Prisma Client
+│   ├── routes.ts
+│   └── server.ts
+├── .env.example                    # Exemplo de configuracao local
+├── docker-compose.yml
+└── Dockerfile
+```
 
-## Pre-requisitos
+O SQLite é configurado por `DATABASE_URL`. Com o valor do exemplo (`file:./dev.db`), o arquivo do banco fica em `prisma/dev.db`, relativo ao `schema.prisma`.
 
-- Node.js 16 ou superior
-- npm
-- Conta SMTP, como Mailtrap, para envio real de e-mails
+## Requisitos
 
-## Configuracao
+- Node.js 16 e npm para execução local
+- Docker e Docker Compose (plugin `docker compose`) para execução em container
+- Credenciais de um servidor SMTP para enviar notificações (por exemplo, uma caixa de testes)
 
-Copie o arquivo de exemplo e configure as variaveis:
+## Configuracao local
+
+Instale as dependências e crie seu arquivo de ambiente:
 
 ```bash
+npm install
 cp .env.example .env
 ```
 
-Exemplo:
+Preencha em `.env` o host, usuário, senha e endereço de remetente do SMTP. A configuração esperada é:
 
 ```env
 DATABASE_URL="file:./dev.db"
 
-MAIL_HOST=sandbox.smtp.mailtrap.io
-MAIL_USERNAME=seu_usuario
-MAIL_PASSWORD=sua_senha
+MAIL_HOST=seu-host-smtp
+MAIL_USERNAME=seu-usuario
+MAIL_PASSWORD=sua-senha
 MAIL_FROM_ADDRESS=suporte@example.com
 ```
 
-`DATABASE_URL` usa um caminho relativo ao diretório `prisma`, portanto `file:./dev.db` aponta para `prisma/dev.db`.
-
-## Instalacao e execucao local
+Gere o Prisma Client e aplique as migrações no banco configurado:
 
 ```bash
-npm install
 npx prisma generate
-npm run build
-npm start
-```
-
-O servidor usa a porta `3000` por padrao. Para alterar a porta, defina `PORT` no ambiente.
-
-Antes de iniciar em um banco novo, aplique as migracoes:
-
-```bash
 npx prisma migrate deploy
 ```
 
-Em desenvolvimento, a seguinte aplicacao gera e observa alteracoes de TypeScript:
+Inicie o servidor em modo de desenvolvimento:
 
 ```bash
 npm run dev
 ```
 
-## Docker
+Por padrão, a API escuta na porta `3000`. Defina `PORT` no ambiente para usar outra porta. Para compilar e executar a versão compilada:
 
 ```bash
-docker compose up --build
+npm run build
+npm start
 ```
 
-A aplicacao sera exposta em `http://localhost:3000`.
+## Docker
+
+Crie e configure `.env` como descrito acima. Depois, construa a imagem, aplique as migrações e inicie o serviço:
+
+```bash
+docker compose build
+docker compose run --rm app npx prisma migrate deploy
+docker compose up
+```
+
+O Compose publica a porta `3000` e monta `prisma/` para manter o arquivo SQLite no host. A API fica disponível em `http://localhost:3000`. Para parar o serviço, use `Ctrl+C` ou execute `docker compose down`.
 
 ## Endpoint
 
-### Criar feedback
+### `POST /feedbacks`
+
+Envia um feedback. O corpo é JSON; `screenshot` é opcional e, quando informado, deve começar com `data:image/png;base64`.
 
 ```http
 POST /feedbacks
 Content-Type: application/json
 ```
 
-Exemplo de corpo:
+Exemplo:
 
 ```json
 {
   "type": "BUG",
   "comment": "O botao de enviar nao esta funcionando.",
-  "screenshot": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."
+  "screenshot": "data:image/png;base64,iVBORw0KGgo..."
 }
 ```
 
-Resposta de sucesso:
-
-```http
-HTTP/1.1 201 Created
-```
-
-Erros de validacao ou falhas internas sao devolvidos como `500`.
+Em caso de sucesso, a resposta é `201 Created` sem corpo. Atualmente, exceções do fluxo (incluindo validação ou falha no envio de e-mail) são retornadas pelo controller como `500 Internal Server Error`, também sem corpo.
 
 ## Testes
 
@@ -124,14 +137,12 @@ Erros de validacao ou falhas internas sao devolvidos como `500`.
 npm test
 ```
 
-Os testes cobrem o envio de feedback valido e as validacoes de tipo, comentario e formato da captura de tela.
+Os testes do caso de uso cobrem o envio de feedback válido e as validações de tipo, comentário e formato da captura de tela.
 
-## Decisoes arquiteturais
+## Decisoes tecnicas
 
-- O projeto separa regras de negocio, persistencia e envio de e-mail com interfaces e adaptadores.
-- `SubmitFeedbackUseCase` concentra as validacoes e nao depende diretamente de Express, Prisma ou Nodemailer.
-- Prisma foi escolhido para mapear o modelo de `Feedback` com tipagem gerada e migracoes versionadas.
-- SQLite foi mantido pela simplicidade e portabilidade; o banco do projeto fica em `prisma/dev.db`.
-- Nodemailer foi isolado em um adaptador, permitindo substituir o provedor ou o transportador sem alterar o caso de uso.
-- Screenshots sao armazenadas como strings em formato base64 e validadas antes da persistencia.
-- Em caso de erro no caso de uso, o controller evita expor detalhes da falha ao cliente e retorna status `500`.
+- `SubmitFeedbackUseCase` concentra o fluxo e as validações sem depender diretamente do Express ou do Prisma.
+- `FeedbacksRepository` e `MailAdapter` definem contratos para persistência e envio de e-mail; as implementações concretas ficam em `repositories/prisma` e `adapters/NodeMailer`.
+- Prisma centraliza o acesso tipado ao modelo `Feedback`, com migrações versionadas. SQLite foi escolhido por ser leve e não exigir um servidor de banco separado para este projeto.
+- O feedback é salvo antes da notificação por e-mail. Portanto, uma falha SMTP pode resultar em resposta `500` mesmo que o registro já tenha sido persistido.
+- Screenshots são armazenadas como texto base64 no banco e podem ser incluídas no e-mail.
